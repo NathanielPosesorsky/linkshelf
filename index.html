@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#2f5bea"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head><body>
+<title>Linkshelf</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a shelf of sections, one per category; a sticky add bar on top; cards in an auto-fill grid. */
+:root {
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --surface-2: #e9edf4;
+  --fg: #161b26;
+  --muted: #5d6679;
+  --line: #d6dce7;
+  --accent: #2f5bea;
+  --accent-fg: #ffffff;
+  --danger: #c23a3a;
+  --shadow: 0 1px 2px rgba(22,27,38,.06), 0 4px 16px rgba(22,27,38,.06);
+  --font-display: "Bricolage Grotesque", "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10131a; --surface: #181c26; --surface-2: #222838; --fg: #e8ecf4; --muted: #98a1b5;
+    --line: #2c3344; --accent: #7d9bff; --accent-fg: #0d1220; --danger: #ff7b7b;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.25);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10131a; --surface: #181c26; --surface-2: #222838; --fg: #e8ecf4; --muted: #98a1b5;
+  --line: #2c3344; --accent: #7d9bff; --accent-fg: #0d1220; --danger: #ff7b7b;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.25);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+header.top .wrap { display: flex; flex-direction: column; gap: 10px; padding-block: 14px 12px; }
+.brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; letter-spacing: -.02em; margin: 0; display: flex; align-items: center; gap: 8px; }
+.brand h1 .mark { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); display: inline-grid; place-items: center; color: var(--accent-fg); font-size: 15px; }
+.brand .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.addbar { display: flex; gap: 8px; }
+.addbar input { flex: 1; min-width: 0; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 9px 14px; border-radius: 10px; font-weight: 500; white-space: nowrap; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.07); background: var(--accent); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.btn.ghost:hover { background: var(--surface-2); color: var(--fg); }
+.btn.small { padding: 5px 10px; font-size: 13px; }
+.btn.danger { color: var(--danger); }
+.filters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.filters::-webkit-scrollbar { display: none; }
+
+.chip { --c: var(--muted); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 40%, var(--line)); background: color-mix(in srgb, var(--c) 12%, var(--surface)); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+button.chip:hover { background: color-mix(in srgb, var(--c) 22%, var(--surface)); }
+.chip[aria-pressed="true"] { background: var(--c); color: #fff; border-color: var(--c); }
+.chip[aria-pressed="true"] .dot { background: #fff; }
+.chip .count { opacity: .7; font-variant-numeric: tabular-nums; }
+.chip .badge { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; opacity: .75; }
+
+main { padding-block: 18px 60px; display: flex; flex-direction: column; gap: 30px; }
+.notice { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; color: var(--muted); font-size: 13.5px; }
+.notice b { color: var(--fg); }
+section.shelf h2 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; text-wrap: balance; }
+section.shelf h2 .dot { width: 12px; height: 12px; border-radius: 4px; background: var(--c); }
+section.shelf h2 .n { font-family: var(--font-body); font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; align-items: start; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.card .body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card .title { font-weight: 600; margin: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .title a { color: inherit; text-decoration: none; }
+.card .title a:hover { text-decoration: underline; }
+.card .meta { color: var(--muted); font-size: 12.5px; display: flex; gap: 6px; align-items: center; min-width: 0; }
+.card .meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .note { color: var(--muted); font-size: 13px; margin: 0; overflow-wrap: anywhere; }
+.card .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.card .row { display: flex; gap: 4px; justify-content: flex-end; margin-top: -2px; }
+
+.embed { position: relative; background: var(--surface-2); width: 100%; max-width: 100%; }
+.embed iframe { display: block; width: 100%; height: 100%; border: 0; }
+.embed.r16x9 { aspect-ratio: 16 / 9; }
+.embed.vertical { aspect-ratio: 9 / 16; max-height: 560px; margin: 0 auto; }
+.embed.vertical iframe { max-height: 560px; }
+.embed.fixed iframe { height: var(--h); }
+.pv { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 14px; min-height: 150px; color: #fff; text-decoration: none; background: linear-gradient(135deg, var(--p1), var(--p2)); position: relative; }
+.pv .plat { font-family: var(--font-display); font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+.pv .play { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.22); display: grid; place-items: center; align-self: center; }
+.pv .play::before { content: ""; border-left: 15px solid #fff; border-top: 9px solid transparent; border-bottom: 9px solid transparent; margin-left: 4px; }
+.pv .hint { font-size: 12px; opacity: .85; }
+.pv .fav { width: 34px; height: 34px; border-radius: 8px; background: rgba(255,255,255,.92); display: grid; place-items: center; color: #222; font-weight: 700; overflow: hidden; }
+.pv .fav img { width: 22px; height: 22px; }
+
+.empty { text-align: center; padding: 50px 16px; color: var(--muted); display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.empty h2 { font-family: var(--font-display); color: var(--fg); margin: 0; font-size: 1.4rem; }
+
+/* sheet (dialog) */
+.scrim { position: fixed; inset: 0; background: rgba(10,13,20,.45); z-index: 20; display: flex; align-items: flex-end; justify-content: center; padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px)); }
+@media (min-width: 700px) { .scrim { align-items: center; padding-bottom: 12px; } }
+.sheet { background: var(--surface); width: 100%; max-width: 620px; max-height: 92vh; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+@media (min-width: 700px) { .sheet { border-radius: 18px; } }
+.sheet h3 { font-family: var(--font-display); margin: 0; font-size: 1.25rem; }
+.sheet .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label, .lbl { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.field input, .field textarea { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); width: 100%; }
+.field textarea { resize: vertical; min-height: 60px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.suggest { border: 1px dashed color-mix(in srgb, var(--accent) 50%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.suggest .why { font-size: 12.5px; color: var(--muted); }
+.newcat { display: flex; gap: 6px; }
+.newcat input { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); }
+.sheet .foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.preview-wrap { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.catrow { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+.catrow input[type="color"] { width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; }
+.catrow .fields { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.catrow .fields input { padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); width: 100%; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 9px 16px; border-radius: 10px; z-index: 30; font-size: 14px; }
+.muted { color: var(--muted); }
+.spin { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: sp .8s linear infinite; vertical-align: -1px; }
+@keyframes sp { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <h1><span class="mark" aria-hidden="true">↗</span>Linkshelf</h1>
+      <div class="actions">
+        <button class="btn ghost small" id="btn-cats" type="button">Categories</button>
+        <button class="btn ghost small" id="btn-backup" type="button" hidden>Backup</button>
+      </div>
+    </div>
+    <form class="addbar" id="addform" autocomplete="off">
+      <input id="addurl" type="text" inputmode="url" placeholder="Paste a link from YouTube, Instagram, Facebook or any site" aria-label="Link to add">
+      <button class="btn primary" type="submit">Add</button>
+    </form>
+    <div class="filters" id="filters" role="toolbar" aria-label="Show category"></div>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <div class="empty" id="loading"><span class="spin"></span><span>Opening your shelf…</span></div>
+</main>
+
+<div id="layer"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------------- environment ---------------- */
+const IN_ARTIFACT = !!(window.claude && typeof window.claude.use === 'function');
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const PALETTE = ['#2f5bea', '#e0533d', '#1f9d6b', '#c2410c', '#8b3fd9', '#0e8fb3', '#d63384', '#7a8b12', '#b8860b', '#5a67d8'];
+
+/* ---------------- state ---------------- */
+let cats = [];   // {id, name, color, keywords:[], createdAt}
+let links = [];  // {id, url, title, note, tags:[catId], addedAt}
+let filter = null;
+
+/* ---------------- storage: claude db when in the viewer, localStorage otherwise ---------------- */
+const LS_KEY = 'linkshelf.v1';
+const store = {
+  mode: 'local', db: null, base: null,
+  loadLocal() {
+    try { const d = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (d) { cats = d.cats || []; links = d.links || []; } } catch (e) {}
+  },
+  saveLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify({ cats, links })); } catch (e) {} },
+  async putCat(c) { if (this.mode === 'db') await this.db.doc(this.base + '/cats/' + c.id).set(c); else this.saveLocal(); },
+  async delCat(id) { if (this.mode === 'db') await this.db.doc(this.base + '/cats/' + id).delete(); else this.saveLocal(); },
+  async putLink(l) { if (this.mode === 'db') await this.db.doc(this.base + '/links/' + l.id).set(l); else this.saveLocal(); },
+  async delLink(id) { if (this.mode === 'db') await this.db.doc(this.base + '/links/' + id).delete(); else this.saveLocal(); },
+};
+function safe(p) { Promise.resolve(p).catch(e => toast('Could not save: ' + (e && e.message || 'try again'))); }
+
+async function boot() {
+  if (!IN_ARTIFACT) { store.loadLocal(); render(); afterBoot(); return; }
+  const db = await window.claude.use('db').catch(() => null);
+  const user = db ? await window.claude.use('user').catch(() => null) : null;
+  const id = user ? await user.id().catch(() => null) : null;
+  if (!db || !id) { store.loadLocal(); render(); afterBoot(); toast('Saving in this browser only'); return; }
+  store.mode = 'db'; store.db = db; store.base = 'data/users/' + id;
+  let got = { cats: false, links: false };
+  const timer = setTimeout(() => { if (!got.cats || !got.links) { render(); toast('Your saved links are taking a while to load'); } }, 10000);
+  const done = () => { if (got.cats && got.links) clearTimeout(timer); render(); };
+  db.collection(store.base + '/cats').onSnapshot(s => { cats = s.docs.map(d => d.data); if (!s.metadata || !s.metadata.fromCache) got.cats = true; done(); }, () => { got.cats = true; done(); });
+  db.collection(store.base + '/links').onSnapshot(s => { links = s.docs.map(d => d.data); if (!s.metadata || !s.metadata.fromCache) got.links = true; done(); }, () => { got.links = true; done(); });
+  afterBoot();
+}
+
+/* ---------------- link parsing & embeds ---------------- */
+function normUrl(raw) {
+  if (!raw) return null;
+  const m = String(raw).match(/https?:\/\/[^\s<>"']+/i);
+  let u = m ? m[0] : String(raw).trim();
+  if (!m) { if (!/^[\w-]+(\.[\w-]+)+(\/|$)/.test(u)) return null; u = 'https://' + u; }
+  u = u.replace(/[),.;!?]+$/, '');
+  try { return new URL(u).href; } catch (e) { return null; }
+}
+const PLATFORMS = {
+  youtube:   { label: 'YouTube',   p1: '#ff3d3d', p2: '#a10f0f' },
+  instagram: { label: 'Instagram', p1: '#f58529', p2: '#8134af' },
+  facebook:  { label: 'Facebook',  p1: '#3b7cff', p2: '#1645b0' },
+  tiktok:    { label: 'TikTok',    p1: '#25f4ee', p2: '#fe2c55' },
+  vimeo:     { label: 'Vimeo',     p1: '#1ab7ea', p2: '#0a6b8a' },
+  x:         { label: 'X',         p1: '#3a3f4b', p2: '#0b0d12' },
+  spotify:   { label: 'Spotify',   p1: '#1ed760', p2: '#0f6e33' },
+  soundcloud:{ label: 'SoundCloud',p1: '#ff7700', p2: '#c43d00' },
+  reddit:    { label: 'Reddit',    p1: '#ff5700', p2: '#b33a00' },
+  web:       { label: 'Website',   p1: '#56627a', p2: '#2b3242' },
+};
+function analyze(url) {
+  let u; try { u = new URL(url); } catch (e) { return { platform: 'web', embed: null }; }
+  const host = u.hostname.replace(/^(www|m|mobile|web)\./, '');
+  const path = u.pathname;
+  let m;
+  // YouTube
+  if (host === 'youtu.be') { const id = path.slice(1).split('/')[0]; if (id) return yt(id, false); }
+  if (host.endsWith('youtube.com') || host === 'youtube-nocookie.com') {
+    if ((m = path.match(/^\/shorts\/([\w-]{6,})/))) return yt(m[1], true);
+    if ((m = path.match(/^\/(?:embed|live|v)\/([\w-]{6,})/))) return yt(m[1], false);
+    const v = u.searchParams.get('v'); if (v) return yt(v, false);
+    return { platform: 'youtube', embed: null };
+  }
+  // Instagram
+  if (host.endsWith('instagram.com')) {
+    if ((m = path.match(/^\/(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]+)/))) {
+      const kind = m[1] === 'reels' ? 'reel' : m[1];
+      return { platform: 'instagram', embed: { src: `https://www.instagram.com/${kind}/${m[2]}/embed/`, shape: 'fixed', h: kind === 'p' ? 520 : 600 } };
+    }
+    return { platform: 'instagram', embed: null };
+  }
+  // Facebook
+  if (host.endsWith('facebook.com') || host === 'fb.watch' || host === 'fb.com') {
+    const isVideo = host === 'fb.watch' || /\/(videos|watch|reel|share\/v|share\/r)\b/.test(path) || u.searchParams.has('v');
+    const vertical = /\/(reel|share\/r)\b/.test(path);
+    if (isVideo) return { platform: 'facebook', embed: { src: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false&width=500`, shape: vertical ? 'vertical' : 'r16x9' } };
+    if (/\/(posts|photo|permalink|share\/p|story\.php|\d+\/posts)/.test(path) || u.searchParams.has('story_fbid') || u.searchParams.has('fbid'))
+      return { platform: 'facebook', embed: { src: `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(url)}&show_text=true&width=500`, shape: 'fixed', h: 520 } };
+    return { platform: 'facebook', embed: null };
+  }
+  // TikTok
+  if (host.endsWith('tiktok.com')) {
+    if ((m = path.match(/\/video\/(\d+)/))) return { platform: 'tiktok', embed: { src: `https://www.tiktok.com/player/v1/${m[1]}?music_info=1&description=1`, shape: 'vertical' } };
+    return { platform: 'tiktok', embed: null };
+  }
+  // Vimeo
+  if (host.endsWith('vimeo.com')) {
+    if ((m = path.match(/\/(\d{5,})/))) return { platform: 'vimeo', embed: { src: `https://player.vimeo.com/video/${m[1]}`, shape: 'r16x9' } };
+    return { platform: 'vimeo', embed: null };
+  }
+  // X / Twitter
+  if (host === 'twitter.com' || host === 'x.com') {
+    if ((m = path.match(/\/status\/(\d+)/))) return { platform: 'x', embed: { src: `https://platform.twitter.com/embed/Tweet.html?id=${m[1]}&dnt=true`, shape: 'fixed', h: 480 } };
+    return { platform: 'x', embed: null };
+  }
+  // Spotify
+  if (host === 'open.spotify.com') {
+    if ((m = path.match(/\/(?:intl-\w+\/)?(track|album|playlist|episode|show|artist)\/(\w+)/))) return { platform: 'spotify', embed: { src: `https://open.spotify.com/embed/${m[1]}/${m[2]}`, shape: 'fixed', h: m[1] === 'track' || m[1] === 'episode' ? 152 : 352 } };
+    return { platform: 'spotify', embed: null };
+  }
+  if (host === 'soundcloud.com' && path.split('/').filter(Boolean).length >= 2)
+    return { platform: 'soundcloud', embed: { src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&visual=true`, shape: 'fixed', h: 300 } };
+  if (host.endsWith('reddit.com') || host === 'redd.it') return { platform: 'reddit', embed: null };
+  return { platform: 'web', embed: null };
+  function yt(id, vertical) {
+    return { platform: 'youtube', ytId: id, embed: { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?rel=0`, shape: vertical ? 'vertical' : 'r16x9' } };
+  }
+}
+function hostOf(url) { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return url; } }
+function guessTitle(url) {
+  try {
+    const u = new URL(url);
+    const parts = u.pathname.split('/').filter(Boolean).filter(p => !/^(p|reel|reels|tv|watch|shorts|video|videos|status|embed|share|posts|[\w-]{8,12})$/i.test(p) || /[-_]/.test(p) && p.length > 12);
+    const slug = decodeURIComponent(parts.pop() || '').replace(/\.(html?|php|aspx?)$/i, '');
+    const words = slug.replace(/[-_+]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (words.split(' ').length >= 2 && !/^\d+$/.test(words)) return words.charAt(0).toUpperCase() + words.slice(1);
+  } catch (e) {}
+  return '';
+}
+
+function previewHTML(link, { live = !IN_ARTIFACT } = {}) {
+  const a = analyze(link.url);
+  const P = PLATFORMS[a.platform] || PLATFORMS.web;
+  if (live && a.embed) {
+    const e = a.embed;
+    const cls = e.shape === 'fixed' ? 'fixed' : e.shape;
+    const style = e.shape === 'fixed' ? ` style="--h:${e.h}px"` : '';
+    return `<div class="embed ${cls}"${style}><iframe src="${esc(e.src)}" loading="lazy" title="${esc(P.label)} preview" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" scrolling="no"></iframe></div>`;
+  }
+  // fallback card
+  const host = hostOf(link.url);
+  const isMedia = a.platform !== 'web';
+  const icon = (a.platform === 'web' && !IN_ARTIFACT)
+    ? `<span class="fav"><img alt="" src="https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(host)}" onerror="this.replaceWith(document.createTextNode('${esc(host.charAt(0).toUpperCase())}'))"></span>`
+    : `<span class="fav">${esc((P.label === 'Website' ? host : P.label).charAt(0).toUpperCase())}</span>`;
+  const hint = IN_ARTIFACT && a.embed ? 'Video preview plays in the installed app · tap to open' : 'Tap to open';
+  return `<a class="pv" href="${esc(link.url)}" target="_blank" rel="noopener" style="--p1:${P.p1};--p2:${P.p2}">
+    <span class="plat">${icon}${esc(isMedia ? P.label : host)}</span>
+    ${isMedia ? '<span class="play" aria-hidden="true"></span>' : ''}
+    <span class="hint">${esc(hint)}</span></a>`;
+}
+
+/* ---------------- category suggestion ---------------- */
+const STOP = new Set('a an the and or of to in on for with at by from is are was be this that it its my your our how what why when who you me we i vs via new best top amazing video videos watch shorts reel reels post posts www com net org http https html php amp utm source igsh igshid si share fbclid feature youtube instagram facebook tiktok vimeo twitter x status p tv fb m'.split(' '));
+function tokens(text) {
+  return String(text || '').toLowerCase()
+    .normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .replace(/https?:\/\//g, ' ')
+    .split(/[^a-z0-9]+/).filter(t => t.length > 1 && !STOP.has(t) && !/^\d+$/.test(t) && !(t.length > 9 && /\d/.test(t) && /[a-z]/.test(t)));
+}
+// Built-in topics: used to suggest new categories and to give your own categories extra keywords when their names match.
+const TOPICS = {
+  'Minecraft': 'minecraft creeper redstone enderman nether mojang survival hardcore villager builds build seed hypixel skyblock biome elytra ender dragon mod mods modpack',
+  'Gaming': 'game games gaming gameplay playthrough walkthrough speedrun fortnite roblox xbox playstation ps5 nintendo switch zelda mario pokemon steam twitch esports gamer valorant gta cod',
+  'Music': 'music song songs album official audio lyrics remix live concert cover guitar piano band rap hiphop playlist dj beat singer spotify soundcloud',
+  'Recipes': 'recipe recipes cooking cook food dinner lunch breakfast baking bake cake pasta chicken vegan kitchen chef meal mealprep dessert bread soup',
+  'Fitness': 'workout fitness gym exercise training yoga run running cardio abs strength muscle stretch pilates hiit',
+  'Travel': 'travel trip vacation hotel flight beach city tour guide itinerary destination airbnb hiking camping roadtrip',
+  'Tech': 'tech technology review unboxing iphone android apple samsung laptop pc computer software app ai coding programming developer javascript python gadget',
+  'DIY & Home': 'diy home decor garden gardening woodworking craft crafts build renovation repair hack hacks cleaning organize furniture',
+  'Funny': 'funny meme memes comedy prank lol hilarious fails joke jokes standup',
+  'Learning': 'learn learning tutorial lesson course explained guide howto science history math education lecture tips',
+  'News': 'news breaking politics election report world update article',
+  'Sports': 'sports football soccer nba basketball nfl baseball hockey tennis golf highlights goal match ufc boxing f1',
+  'Movies & TV': 'movie movies film trailer tv series show episode netflix disney marvel anime cartoon season',
+  'Shopping': 'shop shopping buy deal deals sale product amazon store price discount',
+  'Fashion & Beauty': 'fashion outfit style makeup beauty skincare hair nails clothes clothing',
+  'Art': 'art drawing painting sketch artist illustration animation design photography digital',
+  'Cars': 'car cars auto motor engine drift tesla bmw truck motorcycle racing',
+  'Pets & Animals': 'dog dogs cat cats puppy kitten pet pets animal animals wildlife bird',
+};
+const TOPIC_TOK = Object.fromEntries(Object.entries(TOPICS).map(([k, v]) => [k, new Set(v.split(' '))]));
+const nameKey = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+function catVocabulary(c) {
+  const vocab = new Set([...tokens(c.name), ...(c.keywords || []).flatMap(k => tokens(k))]);
+  for (const [k, set] of Object.entries(TOPIC_TOK)) if (nameKey(k) === nameKey(c.name) || tokens(k).some(t => tokens(c.name).includes(t))) set.forEach(t => vocab.add(t));
+  return vocab;
+}
+function suggest({ url, title, note }) {
+  const text = [url, title, note].join(' ');
+  const tk = tokens(text);
+  const tset = new Set(tk);
+  const phrase = ' ' + tk.join(' ') + ' ';
+  const scored = [];
+  for (const c of cats) {
+    let score = 0; const why = [];
+    const nt = tokens(c.name);
+    if (nt.length && phrase.includes(' ' + nt.join(' ') + ' ')) { score += 6; why.push(`mentions “${c.name}”`); }
+    const vocab = catVocabulary(c);
+    const hits = [...tset].filter(t => vocab.has(t) && !nt.includes(t));
+    if (hits.length) { score += 2 * hits.length; why.push('words like ' + hits.slice(0, 3).map(h => `“${h}”`).join(', ')); }
+    // similarity to links already in this category
+    const peer = new Map();
+    links.filter(l => l.tags && l.tags.includes(c.id) && l.url !== url).forEach(l => new Set(tokens(l.title + ' ' + l.note + ' ' + l.url)).forEach(t => peer.set(t, (peer.get(t) || 0) + 1)));
+    const shared = [...tset].filter(t => peer.has(t) && !vocab.has(t));
+    if (shared.length) { score += Math.min(4, shared.length); why.push('similar to links already there'); }
+    if (score > 0) scored.push({ type: 'existing', cat: c, score, why: why.join('; ') });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  const existingNames = new Set(cats.map(c => nameKey(c.name)));
+  const fresh = [];
+  for (const [name, set] of Object.entries(TOPIC_TOK)) {
+    if (existingNames.has(nameKey(name))) continue;
+    const hits = [...tset].filter(t => set.has(t));
+    if (hits.length) fresh.push({ type: 'new', name, score: hits.length + (name === 'Minecraft' ? .5 : 0), why: 'words like ' + hits.slice(0, 3).map(h => `“${h}”`).join(', ') });
+  }
+  fresh.sort((a, b) => b.score - a.score);
+  // existing categories are preferred: only offer new ideas the existing ones don't already cover
+  const newOnes = scored.length ? fresh.filter(f => f.score >= 2).slice(0, 1) : fresh.slice(0, 2);
+  return { existing: scored.slice(0, 4), fresh: newOnes };
+}
+
+/* ---------------- rendering ---------------- */
+function catById(id) { return cats.find(c => c.id === id); }
+function sortedCats() { return [...cats].sort((a, b) => a.name.localeCompare(b.name)); }
+function chipHTML(c, extra = '') { return `<span class="chip" style="--c:${esc(c.color)}"><span class="dot"></span>${esc(c.name)}${extra}</span>`; }
+
+function renderFilters() {
+  const el = $('#filters');
+  const counts = Object.fromEntries(cats.map(c => [c.id, links.filter(l => (l.tags || []).includes(c.id)).length]));
+  const uncount = links.filter(l => !(l.tags || []).some(t => catById(t))).length;
+  let h = `<button class="chip" type="button" data-f="" aria-pressed="${filter === null}" style="--c:var(--accent)">All <span class="count">${links.length}</span></button>`;
+  for (const c of sortedCats()) h += `<button class="chip" type="button" data-f="${esc(c.id)}" aria-pressed="${filter === c.id}" style="--c:${esc(c.color)}"><span class="dot"></span>${esc(c.name)} <span class="count">${counts[c.id]}</span></button>`;
+  if (uncount) h += `<button class="chip" type="button" data-f="__none" aria-pressed="${filter === '__none'}"><span class="dot"></span>Needs a category <span class="count">${uncount}</span></button>`;
+  el.innerHTML = h;
+  el.hidden = links.length === 0 && cats.length === 0;
+}
+
+function cardHTML(l) {
+  const tags = (l.tags || []).map(catById).filter(Boolean);
+  const title = l.title || guessTitle(l.url) || hostOf(l.url);
+  return `<article class="card" data-id="${esc(l.id)}">
+    ${previewHTML(l)}
+    <div class="body">
+      <p class="title"><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(title)}</a></p>
+      <div class="meta"><span>${esc(hostOf(l.url))}</span><span>·</span><span>${esc(new Date(l.addedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</span></div>
+      ${l.note ? `<p class="note">${esc(l.note)}</p>` : ''}
+      <div class="tags">${tags.length ? tags.map(c => chipHTML(c)).join('') : '<span class="muted" style="font-size:13px">No category yet</span>'}</div>
+      <div class="row"><button class="btn ghost small" data-act="edit" type="button">Edit</button><button class="btn ghost small danger" data-act="del" type="button">Remove</button></div>
+    </div></article>`;
+}
+
+let lastRenderKey = '';
+function render() {
+  renderFilters();
+  const main = $('#main');
+  const key = JSON.stringify([cats, links, filter]);
+  if (key === lastRenderKey) return; // avoid reloading iframes needlessly
+  lastRenderKey = key;
+  const byNew = [...links].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+  let h = '';
+  if (IN_ARTIFACT) h += `<div class="notice"><b>Previews:</b> this view can’t load YouTube, Instagram or Facebook players, so each link shows a cover card instead. The installed version of Linkshelf plays them right in the card.</div>`;
+  if (!links.length) {
+    h += `<div class="empty"><h2>Your shelf is empty</h2><p>Paste a link above. Linkshelf will suggest a category, and you can create your own, like “Minecraft”.</p>
+      <button class="btn" type="button" id="btn-samples">Try with example links</button></div>`;
+    main.innerHTML = h; return;
+  }
+  const sections = [];
+  const untagged = byNew.filter(l => !(l.tags || []).some(t => catById(t)));
+  if ((filter === null || filter === '__none') && untagged.length) sections.push({ name: 'Needs a category', color: 'var(--muted)', items: untagged });
+  for (const c of sortedCats()) {
+    if (filter && filter !== c.id) continue;
+    const items = byNew.filter(l => (l.tags || []).includes(c.id));
+    if (items.length || filter === c.id) sections.push({ name: c.name, color: c.color, items, cat: c });
+  }
+  for (const s of sections) {
+    h += `<section class="shelf" style="--c:${esc(s.color)}"><h2><span class="dot"></span>${esc(s.name)} <span class="n">${s.items.length} link${s.items.length === 1 ? '' : 's'}</span></h2>
+      <div class="grid">${s.items.length ? s.items.map(cardHTML).join('') : '<p class="muted">Nothing here yet.</p>'}</div></section>`;
+  }
+  main.innerHTML = h;
+}
+
+/* ---------------- add / edit sheet ---------------- */
+let sample = null; // Claude, when available in the viewer
+function openSheet(html) { $('#layer').innerHTML = `<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`; const s = $('#scrim'); s.addEventListener('click', e => { if (e.target === s) closeSheet(); }); }
+function closeSheet() { $('#layer').innerHTML = ''; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#scrim')) closeSheet(); });
+
+function openEditor(init) {
+  const editing = !!init.id;
+  const draft = { id: init.id || uid(), url: init.url, title: init.title || '', note: init.note || '', tags: [...(init.tags || [])], addedAt: init.addedAt || Date.now() };
+  const pendingNew = []; // new categories created in this sheet: {id,name,color}
+  const dup = !editing && links.find(l => l.url === draft.url);
+  openSheet(`
+    <div class="head"><h3>${editing ? 'Edit link' : 'Add link'}</h3><button class="btn ghost small" type="button" id="x-close">Close</button></div>
+    ${dup ? `<div class="notice">You already saved this link${dup.tags.length ? ' in ' + dup.tags.map(t => catById(t)).filter(Boolean).map(c => esc(c.name)).join(', ') : ''}. Saving again will update it.</div>` : ''}
+    <div class="preview-wrap" id="x-prev">${previewHTML(draft)}</div>
+    <div class="field"><label for="x-title">Title</label><input id="x-title" value="${esc(draft.title)}" placeholder="What is it? (helps the suggestions)"></div>
+    <div class="field"><label for="x-note">Note</label><textarea id="x-note" placeholder="Optional">${esc(draft.note)}</textarea></div>
+    <div class="suggest" id="x-sug"></div>
+    <div class="field"><span class="lbl">Categories</span><div class="chips" id="x-tags"></div>
+      <div class="newcat"><input id="x-newcat" placeholder="New category, e.g. Minecraft" aria-label="New category name"><button class="btn small" type="button" id="x-addcat">Create</button></div></div>
+    <div class="foot">${editing ? '' : ''}<button class="btn" type="button" id="x-cancel">Cancel</button><button class="btn primary" type="button" id="x-save">Save link</button></div>`);
+  const allCats = () => [...sortedCats(), ...pendingNew];
+  const drawTags = () => {
+    $('#x-tags').innerHTML = allCats().map(c => `<button type="button" class="chip" data-t="${esc(c.id)}" aria-pressed="${draft.tags.includes(c.id)}" style="--c:${esc(c.color)}"><span class="dot"></span>${esc(c.name)}</button>`).join('') || '<span class="muted" style="font-size:13px">No categories yet. Pick a suggestion or create one.</span>';
+  };
+  const toggle = id => { draft.tags = draft.tags.includes(id) ? draft.tags.filter(t => t !== id) : [...draft.tags, id]; drawTags(); drawSug(); };
+  const createCat = name => {
+    name = String(name || '').trim().slice(0, 40); if (!name) return null;
+    const ex = allCats().find(c => nameKey(c.name) === nameKey(name));
+    if (ex) { if (!draft.tags.includes(ex.id)) draft.tags.push(ex.id); return ex; }
+    const c = { id: uid(), name, color: PALETTE[(cats.length + pendingNew.length) % PALETTE.length], keywords: [], createdAt: Date.now() };
+    pendingNew.push(c); draft.tags.push(c.id); return c;
+  };
+  let claudeSug = null, claudeBusy = false;
+  const drawSug = () => {
+    const s = suggest({ url: draft.url, title: draft.title, note: draft.note });
+    const ex = s.existing.filter(x => !draft.tags.includes(x.cat.id));
+    const fr = s.fresh.filter(x => !allCats().some(c => nameKey(c.name) === nameKey(x.name)));
+    let h = '';
+    const claudeEx = (claudeSug?.existing || []).map(n => cats.find(c => nameKey(c.name) === nameKey(n))).filter(c => c && !draft.tags.includes(c.id) && !ex.some(x => x.cat.id === c.id));
+    const claudeNew = (claudeSug?.new || []).filter(n => !allCats().some(c => nameKey(c.name) === nameKey(n)) && !fr.some(f => nameKey(f.name) === nameKey(n)));
+    if (ex.length || claudeEx.length) h += `<span class="lbl">Suggested from your categories</span><div class="chips">${ex.map(x => `<button type="button" class="chip" data-sx="${esc(x.cat.id)}" title="${esc(x.why)}" style="--c:${esc(x.cat.color)}"><span class="dot"></span>${esc(x.cat.name)} <span class="badge">+ add</span></button>`).join('')}${claudeEx.map(c => `<button type="button" class="chip" data-sx="${esc(c.id)}" title="Suggested by Claude" style="--c:${esc(c.color)}"><span class="dot"></span>${esc(c.name)} <span class="badge">+ add</span></button>`).join('')}</div>`;
+    if (ex[0]) h += `<span class="why">${esc(ex[0].cat.name)}: ${esc(ex[0].why)}</span>`;
+    if (fr.length || claudeNew.length) h += `<span class="lbl">New category ideas</span><div class="chips">${[...fr.map(f => ({ n: f.name, w: f.why })), ...claudeNew.map(n => ({ n, w: 'Suggested by Claude' }))].map(f => `<button type="button" class="chip" data-sn="${esc(f.n)}" title="${esc(f.w)}"><span class="dot"></span>${esc(f.n)} <span class="badge">+ create</span></button>`).join('')}</div>`;
+    if (!h) h = `<span class="why">${draft.tags.length ? 'Looks good. Add more categories below if you like.' : 'No match yet. Add a title or note (for example “minecraft redstone build”) and suggestions appear here, or create a category below.'}</span>`;
+    if (sample) h += `<div><button type="button" class="btn small" id="x-claude" ${claudeBusy ? 'disabled' : ''}>${claudeBusy ? '<span class="spin"></span> Asking Claude…' : 'Ask Claude for a category'}</button></div>`;
+    $('#x-sug').innerHTML = h;
+  };
+  drawTags(); drawSug();
+  // auto-select the strongest existing match when adding
+  if (!editing && !draft.tags.length) { const s = suggest(draft); if (s.existing[0] && s.existing[0].score >= 4) { draft.tags.push(s.existing[0].cat.id); drawTags(); drawSug(); } }
+  // fetch a title for video links when we can
+  if (!editing && !draft.title) fetchTitle(draft.url).then(t => { if (t && !$('#x-title').value && $('#scrim')) { $('#x-title').value = t; draft.title = t; autoPick(); drawSug(); } });
+  function autoPick() { if (draft.tags.length) return; const s = suggest(draft); if (s.existing[0] && s.existing[0].score >= 4) { draft.tags.push(s.existing[0].cat.id); drawTags(); } }
+
+  let tmr;
+  $('#x-title').addEventListener('input', e => { draft.title = e.target.value; clearTimeout(tmr); tmr = setTimeout(drawSug, 200); });
+  $('#x-note').addEventListener('input', e => { draft.note = e.target.value; clearTimeout(tmr); tmr = setTimeout(drawSug, 200); });
+  $('#x-tags').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) toggle(b.dataset.t); });
+  $('#x-sug').addEventListener('click', async e => {
+    const a = e.target.closest('[data-sx]'), n = e.target.closest('[data-sn]');
+    if (a) toggle(a.dataset.sx);
+    else if (n) { createCat(n.dataset.sn); drawTags(); drawSug(); }
+    else if (e.target.closest('#x-claude')) askClaude();
+  });
+  const addTyped = () => { const i = $('#x-newcat'); if (createCat(i.value)) { i.value = ''; drawTags(); drawSug(); } };
+  $('#x-addcat').addEventListener('click', addTyped);
+  $('#x-newcat').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } });
+  $('#x-close').addEventListener('click', closeSheet);
+  $('#x-cancel').addEventListener('click', closeSheet);
+  $('#x-save').addEventListener('click', () => {
+    draft.title = $('#x-title').value.trim(); draft.note = $('#x-note').value.trim();
+    const used = pendingNew.filter(c => draft.tags.includes(c.id));
+    for (const c of used) { cats.push(c); safe(store.putCat(c)); }
+    const target = dup ? Object.assign(dup, { title: draft.title || dup.title, note: draft.note || dup.note, tags: draft.tags }) : draft;
+    if (!editing && !dup) links.push(draft); else if (editing) { const i = links.findIndex(l => l.id === draft.id); if (i >= 0) links[i] = draft; }
+    safe(store.putLink(editing ? draft : target));
+    closeSheet(); render();
+    toast(editing ? 'Saved' : draft.tags.length ? `Added to ${draft.tags.map(t => catById(t)?.name).filter(Boolean).join(', ')}` : 'Added. Give it a category any time.');
+  });
+  async function askClaude() {
+    if (!sample || claudeBusy) return;
+    claudeBusy = true; drawSug();
+    try {
+      const names = cats.map(c => c.name);
+      const res = await sample.json(`You sort saved links into categories for a personal link manager.
+Link URL: ${draft.url}
+Title: ${draft.title || '(none)'}
+Note: ${draft.note || '(none)'}
+The user's existing categories: ${names.length ? names.map(n => JSON.stringify(n)).join(', ') : '(none yet)'}
+Pick up to 3 existing categories that fit (strongly prefer these). Only if none fit well, propose up to 2 short new category names (1-3 words, Title Case). A link can belong to several categories.
+Reply with JSON only: {"existing": ["..."], "new": ["..."]}`, { modelTier: 'quick' });
+      claudeSug = { existing: Array.isArray(res?.existing) ? res.existing.map(String).slice(0, 3) : [], new: Array.isArray(res?.new) ? res.new.map(s => String(s).slice(0, 40)).slice(0, 2) : [] };
+      if (!claudeSug.existing.length && !claudeSug.new.length) toast('Claude had no category ideas for this one');
+    } catch (e) {
+      if (e && e.code === 'not_granted') { sample = null; }
+      toast(e && e.code === 'rate_limited' ? 'Claude is busy, try again in a moment' : 'Couldn’t reach Claude just now');
+    }
+    claudeBusy = false; if ($('#scrim')) drawSug();
+  }
+}
+
+async function fetchTitle(url) {
+  if (IN_ARTIFACT) return '';
+  const a = analyze(url);
+  if (!['youtube', 'vimeo', 'tiktok', 'soundcloud', 'spotify', 'x'].includes(a.platform)) return '';
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
+    const r = await fetch('https://noembed.com/embed?url=' + encodeURIComponent(url), { signal: ctl.signal });
+    clearTimeout(t);
+    const j = await r.json();
+    return (j && typeof j.title === 'string') ? j.title.slice(0, 200) : '';
+  } catch (e) { return ''; }
+}
+
+/* ---------------- categories manager ---------------- */
+function openCats() {
+  const draw = () => {
+    openSheet(`<div class="head"><h3>Categories</h3><button class="btn ghost small" type="button" id="c-close">Done</button></div>
+      <p class="muted" style="margin:0;font-size:13.5px">Keywords help Linkshelf recognise links for a category. A link mentioning any of them gets that category suggested.</p>
+      <div class="newcat"><input id="c-new" placeholder="New category name" aria-label="New category name"><button class="btn small primary" type="button" id="c-add">Create</button></div>
+      <div>${sortedCats().map(c => `<div class="catrow" data-id="${esc(c.id)}">
+        <input type="color" value="${esc(c.color)}" data-k="color" aria-label="Color for ${esc(c.name)}">
+        <div class="fields"><input value="${esc(c.name)}" data-k="name" aria-label="Name"><input value="${esc((c.keywords || []).join(', '))}" data-k="keywords" placeholder="Keywords, comma separated" aria-label="Keywords"></div>
+        <button class="btn ghost small danger" type="button" data-del="${esc(c.id)}">Delete</button></div>`).join('') || '<p class="muted">No categories yet.</p>'}</div>`);
+    $('#c-close').addEventListener('click', () => { closeSheet(); render(); });
+    const add = () => { const v = $('#c-new').value.trim().slice(0, 40); if (!v) return; if (cats.some(c => nameKey(c.name) === nameKey(v))) { toast('That category already exists'); return; } const c = { id: uid(), name: v, color: PALETTE[cats.length % PALETTE.length], keywords: [], createdAt: Date.now() }; cats.push(c); safe(store.putCat(c)); draw(); render(); };
+    $('#c-add').addEventListener('click', add);
+    $('#c-new').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+    document.querySelectorAll('.catrow').forEach(row => {
+      const c = catById(row.dataset.id);
+      row.querySelectorAll('[data-k]').forEach(inp => inp.addEventListener('change', () => {
+        const k = inp.dataset.k;
+        if (k === 'name') { const v = inp.value.trim().slice(0, 40); if (!v) { inp.value = c.name; return; } c.name = v; }
+        else if (k === 'keywords') c.keywords = inp.value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 40);
+        else c.color = inp.value;
+        safe(store.putCat(c)); render();
+      }));
+    });
+    document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
+      const id = b.dataset.del;
+      if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Confirm delete'; return; }
+      cats = cats.filter(c => c.id !== id); safe(store.delCat(id));
+      links.forEach(l => { if ((l.tags || []).includes(id)) { l.tags = l.tags.filter(t => t !== id); safe(store.putLink(l)); } });
+      if (filter === id) filter = null;
+      draw(); render();
+    }));
+  };
+  draw();
+}
+
+/* ---------------- backup (installed app only) ---------------- */
+function openBackup() {
+  openSheet(`<div class="head"><h3>Backup</h3><button class="btn ghost small" type="button" id="b-close">Close</button></div>
+    <p class="muted" style="margin:0">Your links are saved in this browser. Download a backup file to keep them safe or move them to another device.</p>
+    <div class="foot" style="justify-content:flex-start"><button class="btn primary" type="button" id="b-exp">Download backup</button>
+    <label class="btn" for="b-imp">Restore from file</label><input id="b-imp" type="file" accept="application/json,.json" hidden></div>`);
+  $('#b-close').addEventListener('click', closeSheet);
+  $('#b-exp').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify({ app: 'linkshelf', version: 1, cats, links }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'linkshelf-backup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+  $('#b-imp').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (!Array.isArray(d.cats) || !Array.isArray(d.links)) throw 0;
+      const haveC = new Set(cats.map(c => c.id)), haveL = new Set(links.map(l => l.id));
+      d.cats.filter(c => c && c.id && !haveC.has(c.id)).forEach(c => cats.push(c));
+      d.links.filter(l => l && l.id && l.url && !haveL.has(l.id)).forEach(l => links.push(l));
+      store.saveLocal(); closeSheet(); render(); toast('Backup restored');
+    } catch (err) { toast('That file isn’t a Linkshelf backup'); }
+  });
+}
+
+/* ---------------- examples ---------------- */
+async function loadSamples() {
+  const mk = name => { let c = cats.find(x => nameKey(x.name) === nameKey(name)); if (!c) { c = { id: uid(), name, color: PALETTE[cats.length % PALETTE.length], keywords: [], createdAt: Date.now() }; cats.push(c); safe(store.putCat(c)); } return c.id; };
+  const mc = mk('Minecraft'), mu = mk('Music');
+  const now = Date.now();
+  const ex = [
+    { url: 'https://www.minecraft.net/en-us', title: 'Minecraft official site (example)', tags: [mc] },
+    { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', title: 'Rick Astley, Never Gonna Give You Up (example)', tags: [mu] },
+    { url: 'https://www.instagram.com/minecraft/', title: 'Minecraft on Instagram (example)', tags: [mc] },
+    { url: 'https://en.wikipedia.org/wiki/Minecraft', title: 'Minecraft on Wikipedia (example)', tags: [] },
+  ];
+  ex.forEach((e, i) => { const l = { id: uid(), note: '', addedAt: now - i * 1000, ...e }; links.push(l); safe(store.putLink(l)); });
+  render();
+}
+
+/* ---------------- events ---------------- */
+function startAdd(raw, extra = {}) {
+  const url = normUrl(raw);
+  if (!url) { toast('That doesn’t look like a link. Paste a full web address.'); return; }
+  const ex = links.find(l => l.url === url);
+  openEditor(ex ? { ...ex } : { url, ...extra });
+}
+$('#addform').addEventListener('submit', e => { e.preventDefault(); const v = $('#addurl').value; if (!v.trim()) { $('#addurl').focus(); return; } startAdd(v); $('#addurl').value = ''; });
+$('#btn-cats').addEventListener('click', openCats);
+$('#btn-backup').addEventListener('click', openBackup);
+$('#filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f || null; render(); window.scrollTo({ top: 0 }); });
+$('#main').addEventListener('click', e => {
+  if (e.target.closest('#btn-samples')) { loadSamples(); return; }
+  const card = e.target.closest('.card'); if (!card) return;
+  const l = links.find(x => x.id === card.dataset.id); if (!l) return;
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'edit') openEditor({ ...l });
+  if (act === 'del') {
+    const b = e.target.closest('[data-act]');
+    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again to remove'; setTimeout(() => { if (b.isConnected) { b.dataset.armed = ''; b.textContent = 'Remove'; } }, 3000); return; }
+    links = links.filter(x => x.id !== l.id); safe(store.delLink(l.id)); render(); toast('Removed');
+  }
+});
+document.addEventListener('paste', e => {
+  if (e.target.closest && e.target.closest('input, textarea')) return;
+  const t = e.clipboardData && e.clipboardData.getData('text'); if (t && normUrl(t)) { e.preventDefault(); startAdd(t); }
+});
+
+let toastT;
+function toast(msg) { let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2800); }
+
+function afterBoot() {
+  if (!IN_ARTIFACT) {
+    $('#btn-backup').hidden = false;
+    // Links shared to the installed app (Android share sheet) arrive as ?url= / ?text= / ?title=
+    const q = new URLSearchParams(location.search);
+    const shared = q.get('url') || q.get('text') || q.get('link');
+    if (shared && normUrl(shared + ' ' + (q.get('text') || ''))) {
+      const raw = normUrl(q.get('url') || '') ? q.get('url') : q.get('text');
+      const text = q.get('text') || '';
+      const note = text.replace(/https?:\/\/\S+/g, '').trim().slice(0, 300);
+      history.replaceState(null, '', location.pathname);
+      startAdd(raw, { title: (q.get('title') || '').slice(0, 200), note });
+    }
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  } else {
+    window.claude.use('sample').then(s => { sample = s; }).catch(() => {});
+  }
+}
+
+boot();
+})();
+</script>
+
+</body></html>
