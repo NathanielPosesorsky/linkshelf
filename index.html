@@ -22,6 +22,7 @@
   --accent-fg: #ffffff;
   --danger: #c23a3a;
   --chosen: #1e3a8a;
+  --video-h: max(200px, 33vh);
   --shadow: 0 1px 2px rgba(22,27,38,.06), 0 4px 16px rgba(22,27,38,.06);
   --font-display: "Bricolage Grotesque", "Space Grotesk", system-ui, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -65,7 +66,11 @@ header.top .wrap { display: flex; flex-direction: column; gap: 10px; padding-blo
 .btn.ghost:hover { background: var(--surface-2); color: var(--fg); }
 .btn.small { padding: 5px 10px; font-size: 13px; }
 .btn.danger { color: var(--danger); }
-.filters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.filterbar { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.filters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; min-width: 0; flex: 1; }
+.modebtn { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; border: 1.5px solid var(--chosen); background: #ffffff; color: var(--chosen); font-size: 13px; font-weight: 600; }
+:root[data-theme="dark"] .modebtn { color: #1e3a8a; }
+.modebtn svg { width: 14px; height: 14px; }
 .filters::-webkit-scrollbar { display: none; }
 
 .chip { --c: var(--muted); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid #d6dce7; background: #ffffff; color: #161b26; font-size: 13px; font-weight: 500; white-space: nowrap; }
@@ -105,13 +110,25 @@ section.shelf h2 .n { font-family: var(--font-body); font-size: 13px; font-weigh
 
 .embed { position: relative; background: var(--surface-2); width: 100%; max-width: 100%; }
 .embed iframe { display: block; width: 100%; height: 100%; border: 0; }
-.embed.r16x9 { aspect-ratio: 16 / 9; }
-.embed.vertical { aspect-ratio: 9 / 16; max-height: 560px; margin: 0 auto; }
-.embed.vertical iframe { max-height: 560px; }
+/* every video sits in a box about a third of the screen tall; the player fits the video inside it */
+.embed.r16x9, .embed.vertical { height: var(--video-h); background: #000; }
 .embed.fixed iframe { height: var(--h); }
 /* Instagram: show only the video. Its account bar (top) and likes/comments/"View more" area (bottom) are cropped away. */
-.embed.ig { overflow: hidden; aspect-ratio: var(--ar, 4 / 5); }
-.embed.ig iframe { position: absolute; left: 0; top: calc(-1 * var(--crop)); width: 100%; height: calc(100% + var(--crop) + 320px); }
+.embed.ig { width: 100%; height: var(--video-h); display: flex; justify-content: center; background: #000; overflow: hidden; }
+.igbox { position: relative; height: 100%; max-width: 100%; aspect-ratio: var(--ar, 4 / 5); overflow: hidden; }
+.igbox iframe { position: absolute; left: 0; top: calc(-1 * var(--crop)); width: 100%; height: calc(100% + var(--crop) + 320px); }
+.in-app .igbox { aspect-ratio: 9 / 16; }
+.in-app .igbox iframe { top: 0; height: 100%; }
+/* swipe mode */
+.deck { position: relative; max-width: 560px; width: 100%; margin: 0 auto; }
+.deckcard { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.deckcard.top { position: relative; z-index: 2; transition: transform .22s ease, opacity .22s ease; }
+.deckcard.behind { position: absolute; inset: 10px 10px auto; z-index: 1; opacity: .7; transform: scale(.96); pointer-events: none; }
+.deckcard.behind .card { min-height: 120px; }
+.decknav { display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: 560px; width: 100%; margin: 4px auto 0; }
+.decknav .count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+.deckhint { text-align: center; color: var(--muted); font-size: 12.5px; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .deckcard.top { transition: none; } }
 .card .head { padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .card .head .tags { margin-top: 4px; }
 .card .body { padding-top: 4px; padding-bottom: 6px; }
@@ -169,7 +186,10 @@ section.shelf h2 .n { font-family: var(--font-body); font-size: 13px; font-weigh
       <input id="addurl" type="text" inputmode="url" placeholder="Paste a link from YouTube, Instagram, Facebook or any site" aria-label="Link to add">
       <button class="btn primary" type="submit">Add</button>
     </form>
-    <div class="filters" id="filters" role="toolbar" aria-label="Show category"></div>
+    <div class="filterbar" id="filterbar">
+      <button class="modebtn" id="mode" type="button" aria-label="Switch between scroll and swipe"></button>
+      <div class="filters" id="filters" role="toolbar" aria-label="Show category"></div>
+    </div>
   </div>
 </header>
 
@@ -330,15 +350,30 @@ window.addEventListener('message', e => {
     if (w > 0 && media > 50) f.parentElement.style.setProperty('--ar', `${Math.round(w)} / ${Math.round(Math.min(Math.max(media, w * 0.5), w * 1.4))}`);
   });
 });
-function previewHTML(link, { live = !IN_ARTIFACT } = {}) {
+// Inside the iPhone app videos may start with sound; in a browser they must start muted.
+const IN_APP = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.linkshelf);
+if (IN_APP) document.documentElement.classList.add('in-app');
+function withAutoplay(platform, src) {
+  const u = new URL(src), muted = !IN_APP;
+  if (platform === 'youtube') { u.searchParams.set('autoplay', '1'); u.searchParams.set('playsinline', '1'); if (muted) u.searchParams.set('mute', '1'); }
+  else if (platform === 'vimeo') { u.searchParams.set('autoplay', '1'); if (muted) u.searchParams.set('muted', '1'); }
+  else if (platform === 'tiktok') u.searchParams.set('autoplay', '1');
+  else if (platform === 'facebook') { u.searchParams.set('autoplay', 'true'); if (muted) u.searchParams.set('muted', 'true'); }
+  else if (platform === 'instagram') u.searchParams.set('ls_autoplay', '1'); // the iPhone app starts it
+  return u.href;
+}
+function previewHTML(link, { live = !IN_ARTIFACT, autoplay = false } = {}) {
   const a = analyze(link.url);
   const P = PLATFORMS[a.platform] || PLATFORMS.web;
   if (live && a.embed) {
     const e = a.embed;
     const ig = a.platform === 'instagram';
-    const cls = ig ? 'ig' : (e.shape === 'fixed' ? 'fixed' : e.shape);
-    const style = ig ? ` style="--crop:${IG_HEADER}px"` : e.shape === 'fixed' ? ` style="--h:${e.h}px"` : '';
-    return `<div class="embed ${cls}"${style}><iframe src="${esc(e.src)}" loading="lazy" title="${esc(P.label)} preview" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" scrolling="no"></iframe></div>`;
+    const src = autoplay ? withAutoplay(a.platform, e.src) : e.src;
+    const frame = `<iframe src="${esc(src)}" ${autoplay ? '' : 'loading="lazy" '}title="${esc(P.label)} preview" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" scrolling="no"></iframe>`;
+    if (ig) return `<div class="embed ig" style="--crop:${IG_HEADER}px"><div class="igbox">${frame}</div></div>`;
+    const cls = e.shape === 'fixed' ? 'fixed' : e.shape;
+    const style = e.shape === 'fixed' ? ` style="--h:${e.h}px"` : '';
+    return `<div class="embed ${cls}"${style}>${frame}</div>`;
   }
   // fallback card
   const host = hostOf(link.url);
@@ -436,11 +471,14 @@ function renderFilters() {
   for (const c of sortedCats()) h += `<button class="chip" type="button" data-f="${esc(c.id)}" aria-pressed="${filter === c.id}" style="--c:${esc(c.color)}"><span class="dot"></span>${esc(c.name)} <span class="count">${counts[c.id]}</span></button>`;
   if (uncount) h += `<button class="chip" type="button" data-f="__none" aria-pressed="${filter === '__none'}"><span class="dot"></span>Needs a category <span class="count">${uncount}</span></button>`;
   el.innerHTML = h;
-  el.hidden = links.length === 0 && cats.length === 0;
+  $('#filterbar').hidden = links.length === 0 && cats.length === 0;
+  $('#mode').innerHTML = mode === 'swipe'
+    ? '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="2" width="8" height="12" rx="1.5"/><path d="M1.5 6v4M14.5 6v4"/></svg>Swipe'
+    : '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="1.5" width="10" height="5" rx="1"/><rect x="3" y="9.5" width="10" height="5" rx="1"/></svg>Scroll';
 }
 
 function openLabel(url) { const p = analyze(url).platform; return p === 'web' ? hostOf(url) : PLATFORMS[p].label; }
-function cardHTML(l) {
+function cardHTML(l, opts = {}) {
   const tags = (l.tags || []).map(catById).filter(Boolean);
   const title = l.title || guessTitle(l.url) || hostOf(l.url);
   const saved = new Date(l.addedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -451,7 +489,7 @@ function cardHTML(l) {
       <span class="date">Saved ${esc(saved)}</span>
       <div class="tags">${tags.length ? tags.map(c => chipHTML(c)).join('') : '<span class="muted" style="font-size:13px">No category yet</span>'}</div>
     </div>
-    ${previewHTML(l)}
+    ${opts.noPreview ? '' : previewHTML(l, { autoplay: !!opts.autoplay })}
     <div class="body">
       <div class="row"><a class="btn small open" href="${esc(l.url)}" target="_blank" rel="noopener">Open in ${esc(openLabel(l.url))} ↗</a><button class="btn ghost small" data-act="edit" type="button">Edit</button><button class="btn ghost small danger" data-act="del" type="button">Remove</button></div>
     </div></article>`;
@@ -462,7 +500,7 @@ const openSections = new Set(); // sections the person opened; all start collaps
 function render() {
   renderFilters();
   const main = $('#main');
-  const key = JSON.stringify([cats, links, filter, [...openSections]]);
+  const key = JSON.stringify([cats, links, filter, [...openSections], mode, swipeIdx, swipeStarted]);
   if (key === lastRenderKey) return; // avoid reloading iframes needlessly
   lastRenderKey = key;
   const byNew = [...links].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
@@ -473,8 +511,9 @@ function render() {
       <button class="btn" type="button" id="btn-samples">Try with example links</button></div>`;
     main.innerHTML = h; return;
   }
-  const sections = [];
   const untagged = byNew.filter(l => !(l.tags || []).some(t => catById(t)));
+  if (mode === 'swipe') { main.innerHTML = h + deckHTML(byNew, untagged); wireDeck(); return; }
+  const sections = [];
   if ((filter === null || filter === '__none') && untagged.length) sections.push({ key: '__none', name: 'Needs a category', color: 'var(--muted)', items: untagged });
   for (const c of sortedCats()) {
     if (filter && filter !== c.id) continue;
@@ -487,6 +526,70 @@ function render() {
       ${open ? `<div class="grid">${s.items.length ? s.items.map(cardHTML).join('') : '<p class="muted">Nothing here yet.</p>'}</div>` : ''}</section>`;
   }
   main.innerHTML = h;
+}
+
+/* ---------------- swipe mode ---------------- */
+let mode = 'scroll';
+try { if (localStorage.getItem('linkshelf.mode') === 'swipe') mode = 'swipe'; } catch (e) {}
+let swipeIdx = 0, swipeStarted = false, swipeFor = '';
+function deckItems(byNew, untagged) {
+  if (filter === null) return byNew;
+  if (filter === '__none') return untagged;
+  return byNew.filter(l => (l.tags || []).includes(filter));
+}
+function deckHTML(byNew, untagged) {
+  const items = deckItems(byNew, untagged);
+  const k = String(filter);
+  if (k !== swipeFor) { swipeFor = k; swipeIdx = 0; }
+  if (!items.length) return '<div class="empty"><p>No links in this category yet.</p></div>';
+  if (swipeIdx >= items.length) {
+    return `<div class="empty"><h2>That’s all ${items.length} link${items.length === 1 ? '' : 's'}</h2>
+      <button class="btn primary" type="button" data-deck="restart">Start over</button></div>`;
+  }
+  const cur = items[swipeIdx], next = items[swipeIdx + 1];
+  return `<div class="deck">
+      ${next ? `<div class="deckcard behind" aria-hidden="true">${cardHTML(next, { noPreview: true })}</div>` : ''}
+      <div class="deckcard top" id="topcard">${cardHTML(cur, { autoplay: swipeStarted })}</div>
+    </div>
+    <div class="decknav">
+      <button class="btn small" type="button" data-deck="prev" ${swipeIdx === 0 ? 'disabled' : ''}>‹ Back</button>
+      <span class="count">${swipeIdx + 1} / ${items.length}</span>
+      <button class="btn primary small" type="button" data-deck="next">Next ›</button>
+    </div>
+    <p class="deckhint">Swipe the card left for the next link, right to go back.</p>`;
+}
+function deckGo(dir) {
+  if (dir < 0 && swipeIdx === 0) return;
+  swipeStarted = true;
+  const top = $('#topcard');
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finish = () => { swipeIdx = Math.max(0, swipeIdx + dir); render(); window.scrollTo({ top: 0 }); };
+  if (!top || reduce) { finish(); return; }
+  top.style.transform = `translateX(${dir > 0 ? -120 : 120}%) rotate(${dir > 0 ? -8 : 8}deg)`;
+  top.style.opacity = '0';
+  setTimeout(finish, 220);
+}
+function wireDeck() {
+  const top = $('#topcard'); if (!top) return;
+  let sx = null, sy = 0, dx = 0, axis = null;
+  top.addEventListener('pointerdown', e => {
+    if (e.target.closest('a, button, iframe, input')) return;
+    sx = e.clientX; sy = e.clientY; dx = 0; axis = null; top.style.transition = 'none';
+  });
+  top.addEventListener('pointermove', e => {
+    if (sx === null) return;
+    dx = e.clientX - sx; const dy = e.clientY - sy;
+    if (axis === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) { axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; if (axis === 'x') { try { top.setPointerCapture(e.pointerId); } catch (_) {} } }
+    if (axis === 'x') top.style.transform = `translateX(${dx}px) rotate(${dx / 25}deg)`;
+  });
+  const end = () => {
+    if (sx === null) return; sx = null; top.style.transition = '';
+    if (axis === 'x' && dx < -80) deckGo(1);
+    else if (axis === 'x' && dx > 80 && swipeIdx > 0) deckGo(-1);
+    else top.style.transform = '';
+  };
+  top.addEventListener('pointerup', end);
+  top.addEventListener('pointercancel', end);
 }
 
 /* ---------------- add / edit sheet ---------------- */
@@ -691,10 +794,17 @@ function startAdd(raw, extra = {}) {
 }
 $('#addform').addEventListener('submit', e => { e.preventDefault(); const v = $('#addurl').value; if (!v.trim()) { $('#addurl').focus(); return; } startAdd(v); $('#addurl').value = ''; });
 $('#btn-cats').addEventListener('click', openCats);
+$('#mode').addEventListener('click', () => {
+  mode = mode === 'swipe' ? 'scroll' : 'swipe';
+  try { localStorage.setItem('linkshelf.mode', mode); } catch (e) {}
+  render(); window.scrollTo({ top: 0 });
+});
 $('#btn-backup').addEventListener('click', openBackup);
 $('#filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f || null; render(); window.scrollTo({ top: 0 }); });
 $('#main').addEventListener('click', e => {
   if (e.target.closest('#btn-samples')) { loadSamples(); return; }
+  const dk = e.target.closest('[data-deck]');
+  if (dk) { const a = dk.dataset.deck; if (a === 'next') deckGo(1); else if (a === 'prev') deckGo(-1); else { swipeIdx = 0; render(); } return; }
   const tg = e.target.closest('[data-sec]');
   if (tg) {
     const k = tg.dataset.sec;
