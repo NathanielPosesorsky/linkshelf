@@ -114,6 +114,9 @@ section.shelf h2 .n { font-family: var(--font-body); font-size: 13px; font-weigh
 .embed.r16x9, .embed.vertical { height: var(--video-h); background: #000; }
 .embed.fixed iframe { height: var(--h); }
 /* Instagram: show only the video. Its account bar (top) and likes/comments/"View more" area (bottom) are cropped away. */
+.embed.fb { height: var(--video-h); background: #000; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+.fbbox { position: relative; flex: none; width: calc(var(--w) * var(--s, 0.4)); height: calc(var(--h) * var(--s, 0.4)); overflow: hidden; }
+.fbbox iframe { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0; transform: scale(var(--s, 0.4)); }
 .embed.ig { width: 100%; height: var(--video-h); display: flex; justify-content: center; background: #000; overflow: hidden; }
 .igbox { position: relative; height: 100%; max-width: 100%; aspect-ratio: var(--ar, 4 / 5); overflow: hidden; }
 .igbox iframe { position: absolute; left: 0; top: calc(-1 * var(--crop)); width: 100%; height: calc(100% + var(--crop) + 320px); }
@@ -293,7 +296,11 @@ function analyze(url) {
     else if (u.searchParams.get('v') && /^\d+$/.test(u.searchParams.get('v'))) { url = `https://www.facebook.com/watch/?v=${u.searchParams.get('v')}`; }
     const isVideo = host === 'fb.watch' || /\/(videos|watch|reel|share\/v|share\/r)\b/.test(path) || u.searchParams.has('v');
     const vertical = /\/(reel|share\/r)\b/.test(path);
-    if (isVideo) return { platform: 'facebook', embed: { src: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false&width=500`, shape: vertical ? 'vertical' : 'r16x9' } };
+    if (isVideo) {
+      // Facebook draws its player at the width/height asked for, so ask for a fixed size and scale it to fit the box
+      const W = vertical ? 360 : 560, H = vertical ? 640 : 315;
+      return { platform: 'facebook', embed: { src: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false&width=${W}&height=${H}`, shape: 'fb', w: W, h: H } };
+    }
     if (/\/(posts|photo|permalink|share\/p|story\.php|\d+\/posts)/.test(path) || u.searchParams.has('story_fbid') || u.searchParams.has('fbid'))
       return { platform: 'facebook', embed: { src: `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(url)}&show_text=true&width=500`, shape: 'fixed', h: 520 } };
     return { platform: 'facebook', embed: null };
@@ -353,6 +360,16 @@ window.addEventListener('message', e => {
   });
 });
 // Inside the iPhone app videos may start with sound; in a browser they must start muted.
+// Scale each Facebook player so the whole video, with its play button, fits inside the box
+function fitFacebook() {
+  document.querySelectorAll('.embed.fb').forEach(el => {
+    const W = +el.dataset.w, H = +el.dataset.h, bw = el.clientWidth, bh = el.clientHeight;
+    if (!W || !H || !bw || !bh) return;
+    el.querySelector('.fbbox').style.setProperty('--s', Math.min(bw / W, bh / H).toFixed(4));
+  });
+}
+new MutationObserver(() => requestAnimationFrame(fitFacebook)).observe(document.documentElement, { childList: true, subtree: true });
+window.addEventListener('resize', () => requestAnimationFrame(fitFacebook));
 const IN_APP = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.linkshelf);
 if (IN_APP) document.documentElement.classList.add('in-app');
 // Share links (facebook.com/share/..., fb.watch) only redirect to the real video, and the page can't follow
@@ -389,6 +406,7 @@ function previewHTML(link, { live = !IN_ARTIFACT, autoplay = false } = {}) {
     const ig = a.platform === 'instagram';
     const src = autoplay ? withAutoplay(a.platform, e.src) : e.src;
     const frame = `<iframe src="${esc(src)}" ${autoplay ? '' : 'loading="lazy" '}title="${esc(P.label)} preview" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" scrolling="no"></iframe>`;
+    if (e.shape === 'fb') return `<div class="embed fb" data-w="${e.w}" data-h="${e.h}"><div class="fbbox" style="--w:${e.w}px;--h:${e.h}px">${frame}</div></div>`;
     if (ig) return `<div class="embed ig" style="--crop:${IG_HEADER}px"><div class="igbox">${frame}</div></div>`;
     const cls = e.shape === 'fixed' ? 'fixed' : e.shape;
     const style = e.shape === 'fixed' ? ` style="--h:${e.h}px"` : '';
