@@ -67,18 +67,24 @@ header.top .wrap { display: flex; flex-direction: column; gap: 10px; padding-blo
 .filters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
 .filters::-webkit-scrollbar { display: none; }
 
-.chip { --c: var(--muted); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 40%, var(--line)); background: color-mix(in srgb, var(--c) 12%, var(--surface)); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.chip { --c: var(--muted); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 28%, var(--surface)); background: color-mix(in srgb, var(--c) 13%, var(--surface)); color: color-mix(in srgb, var(--c) 55%, var(--fg)); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
 button.chip:hover { background: color-mix(in srgb, var(--c) 22%, var(--surface)); }
-.chip[aria-pressed="true"] { background: var(--c); color: #fff; border-color: var(--c); }
+.chip[aria-pressed="true"], .chip[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--c) 72%, #000); color: #fff; border-color: color-mix(in srgb, var(--c) 72%, #000); }
 .chip[aria-pressed="true"] .dot { background: #fff; }
 .chip .count { opacity: .7; font-variant-numeric: tabular-nums; }
 .chip .badge { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; opacity: .75; }
 
-main { padding-block: 18px 60px; display: flex; flex-direction: column; gap: 30px; }
+main { padding-block: 18px 60px; display: flex; flex-direction: column; gap: 12px; }
 .notice { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; color: var(--muted); font-size: 13.5px; }
 .notice b { color: var(--fg); }
-section.shelf h2 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; text-wrap: balance; }
+section.shelf h2 { margin: 0; }
+section.shelf .toggle { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; color: var(--fg); }
+section.shelf .toggle:hover { background: var(--surface-2); }
+section.shelf .toggle .chev { margin-left: auto; width: 10px; height: 10px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; flex: none; }
+section.shelf .toggle[aria-expanded="true"] .chev { transform: rotate(45deg); }
+section.shelf .grid { margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) { section.shelf .toggle .chev { transition: none; } }
 section.shelf h2 .dot { width: 12px; height: 12px; border-radius: 4px; background: var(--c); }
 section.shelf h2 .n { font-family: var(--font-body); font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; align-items: start; }
@@ -100,6 +106,11 @@ section.shelf h2 .n { font-family: var(--font-body); font-size: 13px; font-weigh
 .embed.vertical { aspect-ratio: 9 / 16; max-height: 560px; margin: 0 auto; }
 .embed.vertical iframe { max-height: 560px; }
 .embed.fixed iframe { height: var(--h); }
+/* Instagram: show only the video. Its account bar (top) and likes/comments/"View more" area (bottom) are cropped away. */
+.embed.ig { overflow: hidden; aspect-ratio: var(--ar, 4 / 5); }
+.embed.ig iframe { position: absolute; left: 0; top: calc(-1 * var(--crop)); width: 100%; height: calc(100% + var(--crop) + 320px); }
+.card .head { padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.card .date { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .pv { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 14px; min-height: 150px; color: #fff; text-decoration: none; background: linear-gradient(135deg, var(--p1), var(--p2)); position: relative; }
 .pv .plat { font-family: var(--font-display); font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
 .pv .play { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.22); display: grid; place-items: center; align-self: center; }
@@ -262,7 +273,7 @@ function analyze(url) {
   }
   // TikTok
   if (host.endsWith('tiktok.com')) {
-    if ((m = path.match(/\/video\/(\d+)/))) return { platform: 'tiktok', embed: { src: `https://www.tiktok.com/player/v1/${m[1]}?music_info=1&description=1`, shape: 'vertical' } };
+    if ((m = path.match(/\/video\/(\d+)/))) return { platform: 'tiktok', embed: { src: `https://www.tiktok.com/player/v1/${m[1]}?music_info=0&description=0`, shape: 'vertical' } };
     return { platform: 'tiktok', embed: null };
   }
   // Vimeo
@@ -300,13 +311,28 @@ function guessTitle(url) {
   return '';
 }
 
+const IG_HEADER = 54;  // Instagram's account bar (name, View profile) inside its embed
+const IG_FOOTER = 154; // "View more on Instagram", like/comment/share and like count under the media
+// Reels always show at 4:5. Photo posts vary, so derive their shape from the height the embed reports.
+window.addEventListener('message', e => {
+  if (!/^https:\/\/(www\.)?instagram\.com$/.test(e.origin)) return;
+  let d = e.data; try { if (typeof d === 'string') d = JSON.parse(d); } catch (_) { return; }
+  const h = d && d.type === 'MEASURE' && d.details && Number(d.details.height);
+  if (!h || h < 200 || h > 2000) return;
+  document.querySelectorAll('.embed.ig iframe').forEach(f => {
+    if (f.contentWindow !== e.source || !/\/p\//.test(f.src)) return;
+    const w = f.getBoundingClientRect().width; const media = h - IG_HEADER - IG_FOOTER;
+    if (w > 0 && media > 50) f.parentElement.style.setProperty('--ar', `${Math.round(w)} / ${Math.round(Math.min(Math.max(media, w * 0.5), w * 1.4))}`);
+  });
+});
 function previewHTML(link, { live = !IN_ARTIFACT } = {}) {
   const a = analyze(link.url);
   const P = PLATFORMS[a.platform] || PLATFORMS.web;
   if (live && a.embed) {
     const e = a.embed;
-    const cls = e.shape === 'fixed' ? 'fixed' : e.shape;
-    const style = e.shape === 'fixed' ? ` style="--h:${e.h}px"` : '';
+    const ig = a.platform === 'instagram';
+    const cls = ig ? 'ig' : (e.shape === 'fixed' ? 'fixed' : e.shape);
+    const style = ig ? ` style="--crop:${IG_HEADER}px"` : e.shape === 'fixed' ? ` style="--h:${e.h}px"` : '';
     return `<div class="embed ${cls}"${style}><iframe src="${esc(e.src)}" loading="lazy" title="${esc(P.label)} preview" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" scrolling="no"></iframe></div>`;
   }
   // fallback card
@@ -411,22 +437,26 @@ function renderFilters() {
 function cardHTML(l) {
   const tags = (l.tags || []).map(catById).filter(Boolean);
   const title = l.title || guessTitle(l.url) || hostOf(l.url);
+  const saved = new Date(l.addedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   return `<article class="card" data-id="${esc(l.id)}">
+    <div class="head">
+      <p class="title"><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(title)}</a></p>
+      ${l.note ? `<p class="note">${esc(l.note)}</p>` : ''}
+      <span class="date">Saved ${esc(saved)}</span>
+    </div>
     ${previewHTML(l)}
     <div class="body">
-      <p class="title"><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(title)}</a></p>
-      <div class="meta"><span>${esc(hostOf(l.url))}</span><span>·</span><span>${esc(new Date(l.addedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</span></div>
-      ${l.note ? `<p class="note">${esc(l.note)}</p>` : ''}
       <div class="tags">${tags.length ? tags.map(c => chipHTML(c)).join('') : '<span class="muted" style="font-size:13px">No category yet</span>'}</div>
       <div class="row"><button class="btn ghost small" data-act="edit" type="button">Edit</button><button class="btn ghost small danger" data-act="del" type="button">Remove</button></div>
     </div></article>`;
 }
 
 let lastRenderKey = '';
+const openSections = new Set(); // sections the person opened; all start collapsed
 function render() {
   renderFilters();
   const main = $('#main');
-  const key = JSON.stringify([cats, links, filter]);
+  const key = JSON.stringify([cats, links, filter, [...openSections]]);
   if (key === lastRenderKey) return; // avoid reloading iframes needlessly
   lastRenderKey = key;
   const byNew = [...links].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
@@ -439,15 +469,16 @@ function render() {
   }
   const sections = [];
   const untagged = byNew.filter(l => !(l.tags || []).some(t => catById(t)));
-  if ((filter === null || filter === '__none') && untagged.length) sections.push({ name: 'Needs a category', color: 'var(--muted)', items: untagged });
+  if ((filter === null || filter === '__none') && untagged.length) sections.push({ key: '__none', name: 'Needs a category', color: 'var(--muted)', items: untagged });
   for (const c of sortedCats()) {
     if (filter && filter !== c.id) continue;
     const items = byNew.filter(l => (l.tags || []).includes(c.id));
-    if (items.length || filter === c.id) sections.push({ name: c.name, color: c.color, items, cat: c });
+    if (items.length || filter === c.id) sections.push({ key: c.id, name: c.name, color: c.color, items, cat: c });
   }
   for (const s of sections) {
-    h += `<section class="shelf" style="--c:${esc(s.color)}"><h2><span class="dot"></span>${esc(s.name)} <span class="n">${s.items.length} link${s.items.length === 1 ? '' : 's'}</span></h2>
-      <div class="grid">${s.items.length ? s.items.map(cardHTML).join('') : '<p class="muted">Nothing here yet.</p>'}</div></section>`;
+    const open = filter === s.key || openSections.has(s.key);
+    h += `<section class="shelf" style="--c:${esc(s.color)}"><h2><button class="toggle" type="button" data-sec="${esc(s.key)}" aria-expanded="${open}"><span class="dot"></span>${esc(s.name)} <span class="n">${s.items.length} link${s.items.length === 1 ? '' : 's'}</span><span class="chev" aria-hidden="true"></span></button></h2>
+      ${open ? `<div class="grid">${s.items.length ? s.items.map(cardHTML).join('') : '<p class="muted">Nothing here yet.</p>'}</div>` : ''}</section>`;
   }
   main.innerHTML = h;
 }
@@ -606,12 +637,15 @@ function openCats() {
 /* ---------------- backup (installed app only) ---------------- */
 function openBackup() {
   openSheet(`<div class="head"><h3>Backup</h3><button class="btn ghost small" type="button" id="b-close">Close</button></div>
-    <p class="muted" style="margin:0">Your links are saved in this browser. Download a backup file to keep them safe or move them to another device.</p>
-    <div class="foot" style="justify-content:flex-start"><button class="btn primary" type="button" id="b-exp">Download backup</button>
-    <label class="btn" for="b-imp">Restore from file</label><input id="b-imp" type="file" accept="application/json,.json" hidden></div>`);
+    <p class="muted" style="margin:0">Your links are saved only on this device. Save a backup file (to Files, iCloud Drive or your computer) to keep them safe or move them to another device.</p>
+    <div class="foot" style="justify-content:flex-start"><button class="btn primary" type="button" id="b-exp">Save backup</button>
+    <label class="btn" for="b-imp">Restore from file</label><input id="b-imp" type="file" accept=".json,application/json,text/plain" hidden></div>`);
   $('#b-close').addEventListener('click', closeSheet);
   $('#b-exp').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify({ app: 'linkshelf', version: 1, cats, links }, null, 2)], { type: 'application/json' });
+    const json = JSON.stringify({ app: 'linkshelf', version: 1, savedAt: new Date().toISOString(), cats, links }, null, 2);
+    const native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.linkshelf;
+    if (native) { native.postMessage({ action: 'backup', json }); return; }
+    const blob = new Blob([json], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'linkshelf-backup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   });
   $('#b-imp').addEventListener('change', async e => {
@@ -655,6 +689,13 @@ $('#btn-backup').addEventListener('click', openBackup);
 $('#filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f || null; render(); window.scrollTo({ top: 0 }); });
 $('#main').addEventListener('click', e => {
   if (e.target.closest('#btn-samples')) { loadSamples(); return; }
+  const tg = e.target.closest('[data-sec]');
+  if (tg) {
+    const k = tg.dataset.sec;
+    if (filter === k) { filter = null; openSections.delete(k); }
+    else if (openSections.has(k)) openSections.delete(k); else openSections.add(k);
+    render(); return;
+  }
   const card = e.target.closest('.card'); if (!card) return;
   const l = links.find(x => x.id === card.dataset.id); if (!l) return;
   const act = e.target.closest('[data-act]')?.dataset.act;
