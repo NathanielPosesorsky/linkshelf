@@ -114,6 +114,9 @@ section.shelf h2 .n { font-family: var(--font-body); font-size: 13px; font-weigh
 .embed.r16x9, .embed.vertical { height: var(--video-h); background: #000; }
 .embed.fixed iframe { height: var(--h); }
 /* Instagram: show only the video. Its account bar (top) and likes/comments/"View more" area (bottom) are cropped away. */
+section.shelf.confirm { border-color: #e0a100; }
+.newcat-chip { border-style: dashed; }
+.newcat-chip .badge { font-size: 11px; color: var(--muted); }
 .embed.fb { height: var(--video-h); background: #000; display: flex; justify-content: center; align-items: center; overflow: hidden; }
 .fbbox { position: relative; flex: none; width: calc(var(--w) * var(--s, 0.4)); height: calc(var(--h) * var(--s, 0.4)); overflow: hidden; }
 .fbbox iframe { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0; transform: scale(var(--s, 0.4)); }
@@ -442,7 +445,7 @@ const TOPICS = {
   'Fitness': 'workout fitness gym exercise training yoga run running cardio abs strength muscle stretch pilates hiit',
   'Travel': 'travel trip vacation hotel flight beach city tour guide itinerary destination airbnb hiking camping roadtrip',
   'Tech': 'tech technology review unboxing iphone android apple samsung laptop pc computer software app ai coding programming developer javascript python gadget',
-  'DIY & Home': 'diy home decor garden gardening woodworking craft crafts build renovation repair hack hacks cleaning organize furniture',
+  'DIY & Home': 'diy home decor garden gardening woodworking craft crafts renovation repair hack hacks cleaning organize furniture bedroom room interior ikea desk setup apartment livingroom shelf shelves lamp bed sofa rug makeover',
   'Funny': 'funny meme memes comedy prank lol hilarious fails joke jokes standup',
   'Learning': 'learn learning tutorial lesson course explained guide howto science history math education lecture tips',
   'News': 'news breaking politics election report world update article',
@@ -456,9 +459,12 @@ const TOPICS = {
 };
 const TOPIC_TOK = Object.fromEntries(Object.entries(TOPICS).map(([k, v]) => [k, new Set(v.split(' '))]));
 const nameKey = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const GENERIC = new Set('ideas idea design designs stuff things inspo inspiration favorites favourites later watch saved cool best tips videos video'.split(' '));
 function catVocabulary(c) {
   const vocab = new Set([...tokens(c.name), ...(c.keywords || []).flatMap(k => tokens(k))]);
-  for (const [k, set] of Object.entries(TOPIC_TOK)) if (nameKey(k) === nameKey(c.name) || tokens(k).some(t => tokens(c.name).includes(t))) set.forEach(t => vocab.add(t));
+  const own = tokens(c.name).filter(t => !GENERIC.has(t));
+  // borrow a topic's words when the category is that topic, or its name uses one of the topic's own words (e.g. "Bedroom ideas" → home)
+  for (const [k, set] of Object.entries(TOPIC_TOK)) if (nameKey(k) === nameKey(c.name) || tokens(k).some(t => tokens(c.name).includes(t)) || own.some(t => set.has(t))) set.forEach(t => vocab.add(t));
   return vocab;
 }
 function suggest({ url, title, note }) {
@@ -502,9 +508,10 @@ function chipHTML(c, extra = '') { return `<span class="chip" style="--c:${esc(c
 
 function renderFilters() {
   const el = $('#filters');
-  const counts = Object.fromEntries(cats.map(c => [c.id, links.filter(l => (l.tags || []).includes(c.id)).length]));
-  const uncount = links.filter(l => !(l.tags || []).some(t => catById(t))).length;
-  let h = `<button class="chip" type="button" data-f="" aria-pressed="${filter === null}" style="--c:var(--accent)">All <span class="count">${links.length}</span></button>`;
+  const shelf = links.filter(l => !l.pending);
+  const counts = Object.fromEntries(cats.map(c => [c.id, shelf.filter(l => (l.tags || []).includes(c.id)).length]));
+  const uncount = shelf.filter(l => !(l.tags || []).some(t => catById(t))).length;
+  let h = `<button class="chip" type="button" data-f="" aria-pressed="${filter === null}" style="--c:var(--accent)">All <span class="count">${shelf.length}</span></button>`;
   for (const c of sortedCats()) h += `<button class="chip" type="button" data-f="${esc(c.id)}" aria-pressed="${filter === c.id}" style="--c:${esc(c.color)}"><span class="dot"></span>${esc(c.name)} <span class="count">${counts[c.id]}</span></button>`;
   if (uncount) h += `<button class="chip" type="button" data-f="__none" aria-pressed="${filter === '__none'}"><span class="dot"></span>Needs a category <span class="count">${uncount}</span></button>`;
   el.innerHTML = h;
@@ -524,11 +531,11 @@ function cardHTML(l, opts = {}) {
       <p class="title"><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(title)}</a></p>
       ${l.note ? `<p class="note">${esc(l.note)}</p>` : ''}
       <span class="date">Saved ${esc(saved)}</span>
-      <div class="tags">${tags.length ? tags.map(c => chipHTML(c)).join('') : '<span class="muted" style="font-size:13px">No category yet</span>'}</div>
+      <div class="tags">${tags.map(c => chipHTML(c)).join('')}${l.pending && l.newCat ? `<span class="chip newcat-chip"><span class="dot"></span>${esc(l.newCat)} <span class="badge">new</span></span>` : ''}${!tags.length && !(l.pending && l.newCat) ? `<span class="muted" style="font-size:13px">${l.pending && !l.gen ? 'Filling in details…' : 'No category yet'}</span>` : ''}</div>
     </div>
     ${opts.noPreview ? '' : previewHTML(l, { autoplay: !!opts.autoplay })}
     <div class="body">
-      <div class="row"><a class="btn small open" href="${esc(l.url)}" target="_blank" rel="noopener">Open in ${esc(openLabel(l.url))} ↗</a><button class="btn ghost small" data-act="edit" type="button">Edit</button><button class="btn ghost small danger" data-act="del" type="button">Remove</button></div>
+      ${opts.confirm ? `<div class="row"><button class="btn primary small" data-act="confirm" type="button">Confirm</button><button class="btn small" data-act="edit" type="button">Edit</button><button class="btn ghost small danger" data-act="del" type="button">Remove</button><a class="btn ghost small" href="${esc(l.url)}" target="_blank" rel="noopener">Open ↗</a></div>` : `<div class="row"><a class="btn small open" href="${esc(l.url)}" target="_blank" rel="noopener">Open in ${esc(openLabel(l.url))} ↗</a><button class="btn ghost small" data-act="edit" type="button">Edit</button><button class="btn ghost small danger" data-act="del" type="button">Remove</button></div>`}
     </div></article>`;
 }
 
@@ -541,13 +548,19 @@ function render() {
   resolveShareLinks();
   if (key === lastRenderKey) return; // avoid reloading iframes needlessly
   lastRenderKey = key;
-  const byNew = [...links].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+  const byNew = links.filter(l => !l.pending).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+  const toConfirm = links.filter(l => l.pending).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
   let h = '';
   if (IN_ARTIFACT) h += `<div class="notice"><b>Previews:</b> this view can’t load YouTube, Instagram or Facebook players, so each link shows a cover card instead. The installed version of Linkshelf plays them right in the card.</div>`;
   if (!links.length) {
     h += `<div class="empty"><h2>Your shelf is empty</h2><p>Paste a link above. Linkshelf will suggest a category, and you can create your own, like “Minecraft”.</p>
       <button class="btn" type="button" id="btn-samples">Try with example links</button></div>`;
     main.innerHTML = h; return;
+  }
+  if (toConfirm.length) {
+    const open = !openSections.has('__confirm_closed');
+    h += `<section class="shelf confirm" style="--c:#e0a100"><h2><button class="toggle" type="button" data-sec="__confirm" aria-expanded="${open}"><span class="dot"></span>To Confirm <span class="n">${toConfirm.length} link${toConfirm.length === 1 ? '' : 's'}</span><span class="chev" aria-hidden="true"></span></button></h2>
+      ${open ? `<div class="grid">${toConfirm.map(l => cardHTML(l, { confirm: true })).join('')}</div>` : ''}</section>`;
   }
   const untagged = byNew.filter(l => !(l.tags || []).some(t => catById(t)));
   if (mode === 'swipe') { main.innerHTML = h + deckHTML(byNew, untagged); wireDeck(); return; }
@@ -678,11 +691,24 @@ function openEditor(init) {
     if (sample) h += `<div><button type="button" class="btn small" id="x-claude" ${claudeBusy ? 'disabled' : ''}>${claudeBusy ? '<span class="spin"></span> Asking Claude…' : 'Ask Claude for a category'}</button></div>`;
     $('#x-sug').innerHTML = h;
   };
+  if (init.newCat && !draft.tags.length) createCat(init.newCat);
   drawTags(); drawSug();
   // auto-select the strongest existing match when adding
   if (!editing && !draft.tags.length) { const s = suggest(draft); if (s.existing[0] && s.existing[0].score >= 4) { draft.tags.push(s.existing[0].cat.id); drawTags(); drawSug(); } }
   // fetch a title for video links when we can
-  if (!editing && !draft.title) fetchTitle(draft.url).then(t => { if (t && !$('#x-title').value && $('#scrim')) { $('#x-title').value = t; draft.title = t; autoPick(); drawSug(); } });
+  if (!editing && !dup) {
+    const ti = $('#x-title'), no = $('#x-note'), ph = [ti.placeholder, no.placeholder];
+    ti.placeholder = 'Writing a title…'; no.placeholder = 'Writing a description…';
+    generateDetails(draft.url).then(g => {
+      if (!$('#scrim') || $('#x-title') !== ti) return;
+      ti.placeholder = ph[0]; no.placeholder = ph[1];
+      if (!g) return;
+      if (g.title && !ti.value) { ti.value = g.title; draft.title = g.title; }
+      if (g.note && !no.value) { no.value = g.note; draft.note = g.note; }
+      if (!draft.tags.length) { g.tags.forEach(t => draft.tags.push(t)); if (!draft.tags.length && g.newCat) createCat(g.newCat); }
+      drawTags(); drawSug();
+    });
+  }
   function autoPick() { if (draft.tags.length) return; const s = suggest(draft); if (s.existing[0] && s.existing[0].score >= 4) { draft.tags.push(s.existing[0].cat.id); drawTags(); } }
 
   let tmr;
@@ -730,6 +756,88 @@ Reply with JSON only: {"existing": ["..."], "new": ["..."]}`, { modelTier: 'quic
     }
     claudeBusy = false; if ($('#scrim')) drawSug();
   }
+}
+
+/* ---------------- auto-filled title, description and category ---------------- */
+const metaWait = {};
+window.linkshelfMeta = function (id, m) { const r = metaWait[id]; if (r) { delete metaWait[id]; r(m || null); } };
+function getMeta(url) {
+  if (IN_APP) return new Promise(res => {
+    const id = uid(); metaWait[id] = res;
+    setTimeout(() => { if (metaWait[id]) { delete metaWait[id]; res(null); } }, 12000);
+    try { window.webkit.messageHandlers.linkshelf.postMessage({ action: 'meta', id, url }); } catch (e) { delete metaWait[id]; res(null); }
+  });
+  return fetchTitle(url).then(t => t ? { title: t } : null);
+}
+const decodeHTML = s => { const t = document.createElement('textarea'); t.innerHTML = String(s || ''); return t.value; };
+function shorten(s, n) { s = s.trim(); if (s.length <= n) return s; const c = s.slice(0, n); const i = c.lastIndexOf(' '); return (i > n * 0.6 ? c.slice(0, i) : c).replace(/[\s,;:.\-–—]+$/, '') + '…'; }
+function cleanMeta(m) {
+  let title = decodeHTML(m.title).replace(/\s+/g, ' ').trim();
+  let desc = decodeHTML(m.description).replace(/\s+/g, ' ').trim();
+  const tags = [...new Set(((title + ' ' + desc).match(/#[\p{L}\p{N}_]+/gu) || []).map(t => t.slice(1)))];
+  const unquote = x => x.replace(/^["“'«]+|["”'»]+\.?$/g, '').trim();
+  // Instagram / Facebook / TikTok wrap the caption: 'Name on Instagram: "caption"', '12K likes, 40 comments - name on May 1: "caption"'
+  title = title.replace(/^.{0,80}? on (Instagram|Facebook|TikTok|Threads)\s*[:|]\s*/i, '').replace(/\s*[|·•\-–]\s*(YouTube|Facebook|Instagram|TikTok|Vimeo|X)\s*$/i, '').replace(/\s+on (Facebook|Instagram|TikTok)\s*$/i, '');
+  desc = desc.replace(/^[\d.,\s]*[KkMm]?\s*(likes?|views?|reactions?)\b[^:"“]{0,120}?:\s*/i, '').replace(/^[^|]{0,80}\b(views?|reactions?|shares?)\b[^|]{0,80}\|\s*/i, '');
+  title = unquote(title); desc = unquote(desc);
+  const strip = x => x.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/\s+/g, ' ').replace(/\s+([.,!?])/g, '$1').trim();
+  title = strip(title); desc = strip(desc);
+  if (/^(instagram|facebook|log ?in|youtube|tiktok|watch|video|reel|error)\b/i.test(title) && title.length < 30) title = '';
+  if (/^(log in|see posts|create an account|enjoy the videos)/i.test(desc)) desc = '';
+  if (!title && desc) title = desc;
+  // a caption used as the title: keep its first sentence as the title, the rest as the description
+  if (title.length > 70 || title === desc) {
+    const first = (title.match(/^.+?[.!?](\s|$)/) || [title])[0].trim();
+    const rest = title.slice(first.length).trim();
+    if (title === desc || !desc) desc = rest;
+    title = shorten(first, 70);
+  }
+  if (desc && title && desc.toLowerCase().startsWith(title.replace(/…$/, '').toLowerCase())) desc = desc.slice(title.replace(/…$/, '').length).replace(/^[\s.!?,:;\-–]+/, '');
+  return { title, note: shorten(desc, 220), tags };
+}
+async function generateDetails(url) {
+  const m = await getMeta(url).catch(() => null);
+  const g = m ? cleanMeta(m) : { title: '', note: '', tags: [] };
+  if (!g.title) g.title = guessTitle(url) || '';
+  const s = suggest({ url, title: g.title, note: g.note + ' ' + g.tags.join(' ') });
+  const best = s.existing.filter(x => x.score >= 3);
+  g.tags = best.length ? best.filter(x => x.score >= Math.max(3, best[0].score - 2)).slice(0, 2).map(x => x.cat.id) : [];
+  g.newCat = !g.tags.length && s.fresh[0] && s.fresh[0].score >= 2 ? s.fresh[0].name : '';
+  return g;
+}
+// Links shared from another app (iPhone share sheet or Android share target) are saved right away in "To Confirm"
+function intakeShared(raw, text) {
+  const url = normUrl(raw) || normUrl(text); if (!url) return;
+  const ex = links.find(l => l.url === url);
+  if (ex) { toast(ex.pending ? 'Already waiting in To Confirm' : 'You already saved this link'); return; }
+  const extra = String(text || '').replace(/https?:\/\/\S+/g, '').trim().slice(0, 300);
+  const l = { id: uid(), url, title: '', note: '', tags: [], addedAt: Date.now(), pending: true };
+  links.push(l); safe(store.putLink(l)); openSections.delete('__confirm_closed'); render();
+  toast('Saved to To Confirm');
+  fillPending(l, extra);
+}
+const filling = new Set();
+async function fillPending(l, extra = '') {
+  if (filling.has(l.id)) return; filling.add(l.id);
+  const g = await generateDetails(l.resolved || l.url);
+  const cur = links.find(x => x.id === l.id); filling.delete(l.id);
+  if (!cur || !cur.pending) return;
+  if (!cur.title) cur.title = g.title;
+  if (!cur.note) cur.note = g.note || extra;
+  if (!(cur.tags || []).length) { cur.tags = g.tags; cur.newCat = g.newCat; }
+  cur.gen = 1; safe(store.putLink(cur)); render();
+}
+window.linkshelfShared = (raw, text) => intakeShared(raw, text || '');
+function confirmLink(l) {
+  if (l.newCat && !(l.tags || []).length) {
+    let c = cats.find(c => nameKey(c.name) === nameKey(l.newCat));
+    if (!c) { c = { id: uid(), name: l.newCat.slice(0, 40), color: PALETTE[cats.length % PALETTE.length], keywords: [], createdAt: Date.now() }; cats.push(c); safe(store.putCat(c)); }
+    l.tags = [c.id];
+  }
+  delete l.pending; delete l.newCat; delete l.gen;
+  safe(store.putLink(l)); render();
+  const names = (l.tags || []).map(t => catById(t)?.name).filter(Boolean);
+  toast(names.length ? `Added to ${names.join(', ')}` : 'Added. Give it a category any time.');
 }
 
 async function fetchTitle(url) {
@@ -846,6 +954,7 @@ $('#main').addEventListener('click', e => {
   const tg = e.target.closest('[data-sec]');
   if (tg) {
     const k = tg.dataset.sec;
+    if (k === '__confirm') { if (openSections.has('__confirm_closed')) openSections.delete('__confirm_closed'); else openSections.add('__confirm_closed'); render(); return; }
     if (filter === k) { filter = null; openSections.delete(k); }
     else if (openSections.has(k)) openSections.delete(k); else openSections.add(k);
     render(); return;
@@ -854,6 +963,7 @@ $('#main').addEventListener('click', e => {
   const l = links.find(x => x.id === card.dataset.id); if (!l) return;
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'edit') openEditor({ ...l });
+  if (act === 'confirm') confirmLink(l);
   if (act === 'del') {
     const b = e.target.closest('[data-act]');
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again to remove'; setTimeout(() => { if (b.isConnected) { b.dataset.armed = ''; b.textContent = 'Remove'; } }, 3000); return; }
@@ -879,8 +989,9 @@ function afterBoot() {
       const text = q.get('text') || '';
       const note = text.replace(/https?:\/\/\S+/g, '').trim().slice(0, 300);
       history.replaceState(null, '', location.pathname);
-      startAdd(raw, { title: (q.get('title') || '').slice(0, 200), note });
+      intakeShared(raw, note);
     }
+    links.filter(l => l.pending && !l.gen).forEach(l => fillPending(l)); // finish any that were interrupted
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   } else {
     window.claude.use('sample').then(s => { sample = s; }).catch(() => {});
